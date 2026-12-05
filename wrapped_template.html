@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>M-Pesa Wrapped</title>
+<style>
+  :root {
+    --font: "Inter", "Helvetica Neue", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0b0b0b; font-family: var(--font); -webkit-font-smoothing: antialiased; }
+  body { display: grid; place-items: center; overflow: hidden; user-select: none; -webkit-user-select: none; }
+
+  .stage {
+    position: relative; width: min(100vw, calc(100dvh * 9 / 16), 460px); height: min(100dvh, 820px);
+    border-radius: 22px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.6);
+  }
+  @media (max-width: 500px) { .stage { width: 100vw; height: 100dvh; border-radius: 0; } }
+
+  .bars { position: absolute; top: 16px; left: 18px; right: 18px; display: flex; gap: 4px; z-index: 10; }
+  .bars span { flex: 1; height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--fg) 30%, transparent); overflow: hidden; }
+  .bars span i { display: block; height: 100%; width: 0; background: var(--fg); }
+  .bars span.done i { width: 100%; }
+  .bars span.now i { animation: fill var(--dur, 8s) linear forwards; }
+  .paused .bars span.now i { animation-play-state: paused; }
+  @keyframes fill { to { width: 100%; } }
+
+  .brand { position: absolute; top: 31px; left: 20px; color: var(--fg); z-index: 10; font-weight: 800; font-size: 13px;
+           letter-spacing: .02em; opacity: .85; display: flex; align-items: center; gap: 6px; }
+  .brand b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+             background: currentColor; }
+  .brand b::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--bg); }
+
+  .card { position: absolute; inset: 0; padding: 66px 24px 40px; display: flex; flex-direction: column;
+          justify-content: center; background: var(--bg); color: var(--fg); opacity: 0; pointer-events: none;
+          transition: opacity .35s ease; overflow: hidden; }
+  .inner { position: relative; z-index: 1; max-height: 100%; }
+  .huge, .big, .mid { overflow-wrap: normal; word-break: normal; hyphens: none; }
+  .count, .count .num { white-space: nowrap; }
+  .card.active { opacity: 1; }
+
+  /* kanga-style medallion (replaces the old colour blobs) */
+  .medal { position: absolute; z-index: 0; opacity: var(--medal-op, .3); pointer-events: none;
+           transform: scale(.6); transition: transform 1.1s cubic-bezier(.2,.9,.2,1.2); }
+  .medal svg { width: 100%; height: 100%; display: block; }
+  .card.active .medal { transform: scale(1); }
+  @media (prefers-reduced-motion: no-preference) {
+    .card.active .medal svg { animation: spin 90s linear infinite; }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* textile layers */
+  .cloth { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+  .shuka { opacity: .2; }
+  .mud { opacity: .13; }
+  .pindo { position: absolute; z-index: 2; pointer-events: none; }
+  .pindo.t { top: 0; left: 0; right: 0; height: 12px; }
+  .pindo.b { bottom: 0; left: 0; right: 0; height: 12px; }
+  .pindo.l { top: 0; bottom: 0; left: 0; width: 12px; }
+  .pindo.r { top: 0; bottom: 0; right: 0; width: 12px; }
+  .beads { position: absolute; left: 0; right: 0; height: 14px; z-index: 0; pointer-events: none; }
+
+  /* the saying printed along the bottom, like the jina on a kanga */
+  .jina { position: absolute; left: 22px; right: 22px; bottom: 40px; z-index: 1; text-align: center;
+          padding-top: 12px; border-top: 2px dotted color-mix(in srgb, var(--fg) 45%, transparent); }
+  .jina b { display: block; font-size: 15px; font-weight: 850; letter-spacing: .06em; text-transform: uppercase; }
+  .jina i { display: block; font-size: 12.5px; font-weight: 500; opacity: .8; margin-top: 4px; }
+  .card.active .jina { animation: rise .8s 1.6s cubic-bezier(.2,.8,.2,1) both; }
+
+  .kicker { font-size: 15px; font-weight: 700; letter-spacing: .01em; opacity: .85; margin-bottom: 14px; }
+  .big { font-size: clamp(44px, 14vw, 64px); font-weight: 900; line-height: .95; letter-spacing: -.035em; }
+  .huge { font-size: clamp(56px, 19vw, 92px); font-weight: 900; line-height: .9; letter-spacing: -.045em; }
+  .mid { font-size: clamp(28px, 8.4vw, 38px); font-weight: 850; line-height: 1.02; letter-spacing: -.025em; }
+  .sub { font-size: 17px; font-weight: 500; line-height: 1.4; margin-top: 18px; opacity: .9; max-width: 32ch; }
+  .tiny { font-size: 13px; font-weight: 600; opacity: .75; margin-top: 10px; }
+  .unit { font-size: .38em; font-weight: 800; letter-spacing: 0; vertical-align: .9em; margin-right: 4px; }
+
+  /* staggered entrance */
+  .card .in { opacity: 0; transform: translateY(26px); }
+  .card.active .in { animation: rise .7s cubic-bezier(.2,.8,.2,1) forwards; }
+  .card.active .in.d1 { animation-delay: .15s } .card.active .in.d2 { animation-delay: .45s }
+  .card.active .in.d3 { animation-delay: .8s }  .card.active .in.d4 { animation-delay: 1.15s }
+  .card.active .in.d5 { animation-delay: 1.5s }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+
+  .list { list-style: none; margin-top: 1.2em; display: grid; gap: .65em; font-size: 18px; }
+  .list li { display: grid; grid-template-columns: 1.6em 1fr auto; align-items: baseline; gap: 8px;
+             font-weight: 750; font-size: 1em; }
+  .list li .n { font-size: 1.2em; font-weight: 900; }
+  .list li .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list li .v { font-size: .78em; font-weight: 700; opacity: .8; font-variant-numeric: tabular-nums; }
+  .list li:first-child { font-size: 1.2em; }
+
+  .catbars { margin-top: 24px; display: grid; gap: 12px; }
+  .cat { display: grid; gap: 5px; }
+  .cat .row { display: flex; justify-content: space-between; font-weight: 750; font-size: 15px; }
+  .cat .row span:last-child { opacity: .8; font-variant-numeric: tabular-nums; }
+  .cat .track { height: 14px; border-radius: 8px; background: rgba(0,0,0,.14); overflow: hidden; }
+  .cat .fillb { height: 100%; width: 0; border-radius: 8px; background: var(--fg);
+                transition: width 1s cubic-bezier(.2,.8,.2,1); }
+
+  .months { margin-top: 26px; height: 210px; display: flex; align-items: flex-end; gap: 5px; }
+  .months .col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%;
+                 justify-content: flex-end; }
+  .months .b { width: 100%; height: 0; border-radius: 6px 6px 2px 2px; background: color-mix(in srgb, var(--fg) 35%, transparent);
+               transition: height .9s cubic-bezier(.2,.8,.2,1); }
+  .months .col.max .b { background: var(--fg); }
+  .months .col span { font-size: 11px; font-weight: 700; opacity: .8; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: .85em .7em; margin-top: 1.2em; font-size: 21px; }
+  .grid div small { display: block; font-size: 12px; font-weight: 700; opacity: .75; margin-bottom: 4px; }
+  .grid div strong { font-size: 1em; font-weight: 900; letter-spacing: -.02em; line-height: 1.05; display: block; }
+
+  .pill { display: inline-block; padding: 7px 14px; border-radius: 999px; background: var(--fg); color: var(--bg);
+          font-weight: 800; font-size: 14px; margin-top: 20px; }
+
+  .nav { position: absolute; inset: 0; z-index: 5; display: grid; grid-template-columns: 1fr 2fr; }
+  .hint { position: absolute; bottom: 13px; left: 0; right: 0; text-align: center; font-size: 12px;
+          font-weight: 600; color: var(--fg); opacity: .55; z-index: 6; pointer-events: none; }
+  .endbar { position: absolute; bottom: 26px; left: 0; right: 0; z-index: 20; display: none;
+            justify-content: center; gap: 10px; }
+  .endbar button { border: 0; border-radius: 999px; padding: 12px 22px; font: 800 15px var(--font);
+                   background: var(--fg); color: var(--bg); cursor: pointer; }
+  .endbar button.ghost { background: transparent; color: var(--fg); box-shadow: inset 0 0 0 2px var(--fg); }
+  .last .endbar { display: flex; }
+  .last .hint { display: none; }
+  #done { display: none; }
+  .embedded #done { display: inline-block; }
+
+  /* corner button: x to leave full screen, or "Full screen" to go back in */
+  .fsbtn { position: absolute; top: 26px; right: 14px; z-index: 30; display: none; border: 0; cursor: pointer;
+           height: 30px; min-width: 30px; padding: 0 10px; border-radius: 999px; font: 800 13px var(--font);
+           background: color-mix(in srgb, var(--fg) 22%, transparent); color: var(--fg); }
+  .embedded .fsbtn { display: block; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="bars" id="bars"></div>
+  <div class="brand" id="brand"><b></b><span>M-Pesa Wrapped</span></div>
+  <div id="cards"></div>
+  <div class="nav"><div id="prev"></div><div id="next"></div></div>
+  <div class="hint" id="hint">Tap to continue</div>
+  <div class="endbar"><button id="replay">Watch again</button><button id="done" class="ghost">Done</button></div>
+  <button class="fsbtn" id="fsbtn" aria-label="Exit full screen">&#x2715;</button>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+
+/* ---------- helpers ---------- */
+const nf = new Intl.NumberFormat("en-KE", { maximumFractionDigits: 0 });
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ksh = n => "KSh " + nf.format(Math.round(n));
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : nf.format(Math.round(n));
+const money = (n, cls = "big") => `<div class="${cls} count" data-to="${n}" data-money="1"><span class="unit">KSh</span><span class="num">0</span></div>`;
+const count = (n, cls = "big") => `<div class="${cls} count" data-to="${n}"><span class="num">0</span></div>`;
+const hour12 = h => (h % 12 || 12) + (h < 12 ? " am" : " pm");
+
+/* Colours and patterns from East African cloth: kanga, kitenge, Maasai shuka,
+   beadwork and mudcloth. motif: kanga | shuka | beads | mud */
+const BEAD_COLOURS = ["#C8102E", "#F6E7CF", "#1F4E9E", "#F08C1A", "#2E8B57", "#F2C230", "#111111"];
+const THEMES = [
+  { bg: "#0E5A3A", fg: "#F7D46B", accent: "#F7D46B", a2: "#C8102E", motif: "kanga" },  // 0 kanga green & gold
+  { bg: "#B4231B", fg: "#FFF1DE", accent: "#FFF1DE", a2: "#1B2F6B", motif: "shuka" },  // 1 Maasai shuka red
+  { bg: "#1C2566", fg: "#F4B63A", accent: "#F4B63A", a2: "#E4572E", motif: "kanga" },  // 2 indigo kitenge
+  { bg: "#E2A01D", fg: "#2A160A", accent: "#2A160A", a2: "#2A160A", motif: "mud" },    // 3 turmeric & earth
+  { bg: "#141110", fg: "#F6E7CF", accent: "#F2C230", a2: "#C8102E", motif: "beads" },  // 4 beadwork on black
+  { bg: "#7B1E4F", fg: "#FFD27A", accent: "#FFD27A", a2: "#2BB3A3", motif: "kanga" },  // 5 kitenge plum
+  { bg: "#EFE3CD", fg: "#2B1A10", accent: "#2B1A10", a2: "#2B1A10", motif: "mud" },    // 6 mudcloth cream
+  { bg: "#C2522D", fg: "#FFF0DC", accent: "#FFD27A", a2: "#1C2566", motif: "kanga" },  // 7 terracotta
+  { bg: "#F3E1BE", fg: "#3A1F0E", accent: "#B4231B", a2: "#1F4E9E", motif: "beads" },  // 8 sand & beads
+];
+
+/* Swahili sayings, printed along the bottom of a card like the jina on a kanga.
+   Only the Swahili is shown; the English is kept here for reference. */
+const SAYINGS = {
+  daftari: ["Mali bila daftari hupotea bila habari", "Wealth without records vanishes unnoticed."],
+  haba:    ["Haba na haba hujaza kibaba", "Little by little fills the measure."],
+  mgeni:   ["Mgeni njoo, mwenyeji apone", "When the guest arrives, the host prospers."],
+  kidole:  ["Kidole kimoja hakivunji chawa", "One finger alone can't crush a louse."],
+  mtaka:   ["Mtaka cha mvunguni sharti ainame", "Whoever wants what's under the bed must bend down."],
+  polepole:["Pole pole ndio mwendo", "Slowly, slowly is the way to go."],
+  haraka:  ["Haraka haraka haina baraka", "Hurry, hurry has no blessing."],
+  dalili:  ["Dalili ya mvua ni mawingu", "Clouds are the sign of rain."],
+  ufa:     ["Usipoziba ufa utajenga ukuta", "Fix the crack, or you'll be building a wall."],
+  fimbo:   ["Fimbo ya mbali haiui nyoka", "A stick far away can't kill the snake."],
+  akiba:   ["Akiba haiozi", "Savings never go bad."],
+  ndege:   ["Kila ndege huruka kwa ubawa wake", "Every bird flies with its own wings."],
+  kwaheri: ["Kwaheri ya kuonana", "Goodbye, until we meet again."],
+};
+
+const svgUrl = svg => "url(data:image/svg+xml," +
+  encodeURIComponent(svg.replace(/\s+/g, " ")).replace(/'/g, "%27").replace(/\(/g, "%28").replace(/\)/g, "%29") + ")";
+
+function medallion(c1, c2) {
+  let rays = "", dots = "";
+  for (let k = 0; k < 24; k++) {
+    const a = k * 15;
+    rays += `<path d="M100 8 L106 30 L94 30Z" transform="rotate(${a} 100 100)" fill="${k % 2 ? c2 : c1}"/>`;
+  }
+  for (let k = 0; k < 16; k++) dots += `<circle cx="100" cy="44" r="5" transform="rotate(${k * 22.5} 100 100)" fill="${c1}"/>`;
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="100" cy="100" r="97" fill="none" stroke="${c1}" stroke-width="3"/>
+    ${rays}
+    <circle cx="100" cy="100" r="68" fill="none" stroke="${c1}" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
+    ${dots}
+    <circle cx="100" cy="100" r="34" fill="${c1}"/>
+    <circle cx="100" cy="100" r="22" fill="none" stroke="var(--bg)" stroke-width="4"/>
+    <circle cx="100" cy="100" r="8" fill="var(--bg)"/></svg>`;
+}
+
+function beadStrip(colours) {
+  const w = 14 * colours.length;
+  const beads = colours.map((c, k) => `<circle cx="${7 + k * 14}" cy="7" r="5.5" fill="${c}"/>`).join("");
+  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="14">${beads}</svg>`);
+}
+
+function clothLayers(t) {
+  if (t.motif === "kanga") {
+    const tile = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18">
+      <rect width="18" height="18" fill="${t.a2}"/><path d="M9 1 L17 9 L9 17 L1 9Z" fill="${t.accent}"/>
+      <circle cx="9" cy="9" r="2.4" fill="${t.bg}"/></svg>`);
+    return ["t", "b", "l", "r"].map(k => `<div class="pindo ${k}" style="background-image:${tile};background-size:12px 12px"></div>`).join("");
+  }
+  if (t.motif === "shuka") {
+    const s = `transparent 0 26px, ${t.a2} 26px 44px, transparent 44px 50px, #000 50px 52px, transparent 52px 96px`;
+    return `<div class="cloth shuka" style="background:repeating-linear-gradient(90deg, ${s}), repeating-linear-gradient(0deg, ${s}); mix-blend-mode:multiply"></div>`;
+  }
+  if (t.motif === "mud") {
+    const tile = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="none" stroke="${t.fg}" stroke-width="2.4" stroke-linecap="round">
+      <path d="M6 10h12M24 10h12M42 10h12"/><path d="M10 26l8 8M18 26l-8 8"/><path d="M42 26l8 8M50 26l-8 8"/>
+      <circle cx="32" cy="30" r="2.5" fill="${t.fg}"/><path d="M6 50q5-6 10 0t10 0t10 0t10 0t10 0"/></svg>`);
+    return `<div class="cloth mud" style="background:${tile}"></div>`;
+  }
+  if (t.motif === "beads") {
+    const strip = beadStrip(BEAD_COLOURS);
+    return `<div class="beads" style="top:52px;background:${strip}"></div>`;
+  }
+  return "";
+}
+
+/* ---------- cards ---------- */
+function buildCards(d) {
+  const C = [];
+  const add = (html, theme, blob, saying) => C.push({ html, theme, blob, saying: SAYINGS[saying] });
+  const firstName = esc(d.name && d.name !== "You" ? d.name : "");
+
+  add(`<div class="kicker in d1">${firstName ? "Karibu, " + firstName + "." : "Karibu!"}</div>
+       <div class="huge in d2">Your ${d.year}<br>M-Pesa<br>Wrapped</div>
+       <div class="sub in d3">Every till, every paybill, every "nitumie kidogo". Let's see where the money went.</div>`,
+      THEMES[0], { w: 380, t: -120, r: -150 }, "daftari");
+
+  add(`<div class="kicker in d1">This year you made</div>
+       <div class="in d2">${count(d.transactions, "huge")}</div>
+       <div class="mid in d3">M-Pesa transactions</div>
+       <div class="sub in d4">You used M-Pesa on ${d.days_active} days this year, with about ${Math.round(d.transactions / Math.max(d.days_active, 1))} transactions on each of those days.</div>`,
+      THEMES[2], { w: 300, b: -90, l: -110 }, "haba");
+
+  add(`<div class="kicker in d1">In total, you sent out</div>
+       <div class="in d2">${money(d.total_out)}</div>
+       <div class="sub in d3">And ${ksh(d.total_in)} came in from people, payments and deposits.</div>
+       <div class="tiny in d4">Savings moves and Fuliza repayments aren't counted as spending.</div>`,
+      THEMES[1], { w: 340, t: -60, r: -170 });
+
+  if (d.categories?.length) {
+    const top = d.categories.slice(0, 6), max = top[0].amount;
+    add(`<div class="kicker in d1">Where it went</div>
+         <div class="mid in d2">${esc(top[0].name)} took the biggest bite.</div>
+         <div class="catbars in d3">${top.map(c => `
+           <div class="cat"><div class="row"><span>${esc(c.name)}</span><span>${short(c.amount)}</span></div>
+           <div class="track"><div class="fillb" data-w="${(c.amount / max * 100).toFixed(1)}"></div></div></div>`).join("")}
+         </div>`, THEMES[6], { w: 260, b: -120, r: -100 });
+  }
+
+  if (d.top_merchants?.length) {
+    const m = d.top_merchants[0];
+    add(`<div class="kicker in d1">Your number one spot was</div>
+         <div class="big in d2">${esc(m.name)}</div>
+         <div class="sub in d3">You paid them <b>${m.count} times</b>, for a total of <b>${ksh(m.amount)}</b>.</div>
+         <ol class="list in d4">${d.top_merchants.map((x, i) => `<li><span class="n">${i + 1}</span><span class="nm">${esc(x.name)}</span><span class="v">${x.count}×</span></li>`).join("")}</ol>`,
+        THEMES[3], { w: 320, t: -140, l: -140 }, "mgeni");
+  }
+
+  if (d.top_people?.length) {
+    const p = d.top_people[0];
+    add(`<div class="kicker in d1">You sent money to ${d.people_count} people. Your top person:</div>
+         <div class="big in d2">${esc(p.name)}</div>
+         <div class="sub in d3">${ksh(p.amount)} across ${p.count} transfer${p.count > 1 ? "s" : ""}. They should probably call you more often.</div>
+         <ol class="list in d4">${d.top_people.map((x, i) => `<li><span class="n">${i + 1}</span><span class="nm">${esc(x.name)}</span><span class="v">${short(x.amount)}</span></li>`).join("")}</ol>`,
+        THEMES[5], { w: 360, b: -170, r: -150 }, "kidole");
+  }
+
+  if (d.biggest) {
+    add(`<div class="kicker in d1">Your biggest single payment</div>
+         <div class="in d2">${money(d.biggest.amount)}</div>
+         <div class="mid in d3">at ${esc(d.biggest.where)}</div>
+         <div class="sub in d4">on ${esc(d.biggest.date)}. We're sure it was worth it.</div>`,
+        THEMES[7], { w: 300, t: -80, r: -120 }, "mtaka");
+  }
+
+  if (d.rhythm) {
+    const r = d.rhythm;
+    add(`<div class="kicker in d1">Your spending rhythm</div>
+         <div class="big in d2">${esc(r.vibe)}</div>
+         <div class="sub in d3">${esc(r.vibe_line)} Your busiest hour was around <b>${hour12(r.peak_hour)}</b>, and <b>${esc(r.weekday)}s</b> were your biggest day.</div>
+         <div class="pill in d4">${r.weekend_share}% of your spending happened on weekends</div>`,
+        THEMES[4], { w: 280, b: -100, l: -90 }, "polepole");
+  }
+
+  if (d.biggest_day) {
+    add(`<div class="kicker in d1">One day stood out</div>
+         <div class="mid in d2">${esc(d.biggest_day.date)}</div>
+         <div class="in d3" style="margin-top:10px">${money(d.biggest_day.amount)}</div>
+         <div class="sub in d4">gone in ${d.biggest_day.count} transaction${d.biggest_day.count > 1 ? "s" : ""}.${d.biggest_day.top?.length > 1 ? " Here's where most of it went:" : ""}</div>
+         ${d.biggest_day.top?.length > 1 ? `<ol class="list in d5">${d.biggest_day.top.map((x, i) => `<li><span class="n">${i + 1}</span><span class="nm">${esc(x.name)}</span><span class="v">${short(x.amount)}</span></li>`).join("")}</ol>` : ""}`,
+        THEMES[2], { w: 340, t: -150, l: -160 }, "haraka");
+  }
+
+  if (d.months?.length > 1) {
+    const max = Math.max(...d.months.map(m => m.amount));
+    const top = d.months.find(m => m.amount === max);
+    add(`<div class="kicker in d1">Month by month</div>
+         <div class="mid in d2">${esc(top.m)} was your most expensive month: ${ksh(top.amount)}.</div>
+         <div class="months in d3">${d.months.map(m => `<div class="col ${m.amount === max ? "max" : ""}"><div class="b" data-h="${max ? (m.amount / max * 100).toFixed(1) : 0}"></div><span>${esc(m.m[0])}</span></div>`).join("")}</div>`,
+        THEMES[8], { w: 240, t: -90, r: -80 }, "dalili");
+  }
+
+  if (d.fees?.amount > 0) {
+    add(`<div class="kicker in d1">The quiet one. M-Pesa charges came to</div>
+         <div class="in d2">${money(d.fees.amount)}</div>
+         <div class="sub in d3">over ${d.fees.count} charged transactions, about ${d.fees.share}% of everything you sent out.</div>
+         <div class="tiny in d4">Pochi la Biashara and Till payments are usually free for the payer.</div>`,
+        THEMES[1], { w: 300, b: -130, l: -110 }, "ufa");
+  }
+
+  if (d.fuliza) {
+    const f = d.fuliza;
+    if (f.count > 0) {
+      add(`<div class="kicker in d1">Fuliza had your back ${f.count} time${f.count > 1 ? "s" : ""}</div>
+           <div class="mid in d2">You borrowed</div>
+           <div class="in d3">${money(f.borrowed)}</div>
+           <div class="sub in d4">and paid back ${ksh(f.repaid)}${f.cost > 0 ? `, so Fuliza cost you about <b>${ksh(f.cost)}</b> in fees` : ""}. You used it in ${f.months} different month${f.months > 1 ? "s" : ""}.</div>
+           <div class="tiny in d5">Borrowing isn't counted as spending: that money already shows up where you spent it.</div>`,
+          THEMES[3], { w: 320, t: -120, r: -140 }, "fimbo");
+    } else {
+      add(`<div class="kicker in d1">Fuliza check</div>
+           <div class="big in d2">Zero Fuliza.</div>
+           <div class="sub in d3">You didn't borrow from Fuliza once this year. Your future self says thanks.</div>`,
+          THEMES[3], { w: 320, t: -120, r: -140 }, "akiba");
+    }
+  }
+
+  const extras = [];
+  if (d.airtime) extras.push(`<div><small>Airtime & data</small><strong>${ksh(d.airtime.amount)}</strong></div>`);
+  if (d.cash) extras.push(`<div><small>Cash withdrawn</small><strong>${ksh(d.cash.amount)}</strong></div>`);
+  if (d.cash) extras.push(`<div><small>Agent visits</small><strong>${d.cash.count}</strong></div>`);
+  if (extras.length >= 2) {
+    add(`<div class="kicker in d1">A few more numbers</div>
+         <div class="mid in d2">The small stuff adds up.</div>
+         <div class="grid in d3">${extras.join("")}</div>`, THEMES[0], { w: 300, t: -110, l: -120 });
+  }
+
+  if (d.persona) {
+    add(`<div class="kicker in d1">Your ${d.year} money personality</div>
+         <div class="huge in d2">${esc(d.persona.title)}</div>
+         <div class="sub in d3">${esc(d.persona.line)}</div>
+         <div class="pill in d4">Top category: ${esc(d.persona.category)}</div>`,
+        THEMES[5], { w: 420, b: -200, r: -180 }, "ndege");
+  }
+
+  const sum = [
+    ["Money out", ksh(d.total_out)],
+    ["Transactions", nf.format(d.transactions)],
+    ["Top spot", d.top_merchants?.[0]?.name ?? "—"],
+    ["Top category", d.persona?.category ?? "—"],
+    ["Peak hour", d.rhythm ? hour12(d.rhythm.peak_hour) : "—"],
+    ["Personality", d.persona?.title ?? "—"],
+  ];
+  add(`<div class="kicker in d1">${firstName ? firstName + "'s " : ""}${d.year} in M-Pesa</div>
+       <div class="big in d2">That's a wrap.</div>
+       <div class="grid in d3">${sum.map(([k, v]) => `<div><small>${k}</small><strong>${esc(v)}</strong></div>`).join("")}</div>
+       <div class="tiny in d4" style="margin-top:22px">${esc(d.period)}</div>`,
+      THEMES[4], { w: 300, t: -120, r: -130 }, "kwaheri");
+
+  return C;
+}
+
+/* ---------- player ---------- */
+const stage = document.getElementById("stage");
+const cardsEl = document.getElementById("cards");
+const barsEl = document.getElementById("bars");
+const DUR = 8000;
+let cards = [], idx = 0, timer = null, started = 0, remaining = DUR;
+
+function countUp(el) {
+  const to = +el.dataset.to, num = el.querySelector(".num"), t0 = performance.now(), dur = 1400;
+  const step = t => {
+    const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    num.textContent = nf.format(Math.round(to * e));
+    if (p < 1 && el.closest(".card").classList.contains("active")) requestAnimationFrame(step);
+    else num.textContent = nf.format(Math.round(to));
+  };
+  requestAnimationFrame(step);
+}
+
+/* Shrink the headline text until every word fits the width and the card's
+   content fits its height, so long names and small phones still look right. */
+function fit(card) {
+  const inner = card.querySelector(".inner");
+  const heads = [...card.querySelectorAll(".huge, .big, .mid, .list, .grid")];
+  const nums = [...card.querySelectorAll(".count .num")];
+  nums.forEach(n => n.textContent = nf.format(Math.round(+n.closest(".count").dataset.to)));
+  heads.forEach(h => h.style.fontSize = "");
+  const cs = getComputedStyle(card);
+  const room = card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const wordTooWide = () => heads.some(h => h.scrollWidth > h.clientWidth + 1);
+  for (let k = 0; k < 40 && (wordTooWide() || inner.scrollHeight > room); k++) {
+    heads.forEach(h => h.style.fontSize = parseFloat(getComputedStyle(h).fontSize) * 0.93 + "px");
+  }
+  nums.forEach(n => n.textContent = "0");
+}
+
+function show(i) {
+  idx = Math.max(0, Math.min(cards.length - 1, i));
+  [...cardsEl.children].forEach((c, j) => c.classList.toggle("active", j === idx));
+  [...barsEl.children].forEach((b, j) => {
+    b.className = j < idx ? "done" : j === idx ? "now" : "";
+    const fill = b.firstChild; fill.style.animation = "none"; fill.offsetWidth; fill.style.animation = "";
+  });
+  const t = cards[idx].theme;
+  stage.style.setProperty("--bg", t.bg); stage.style.setProperty("--fg", t.fg);
+  document.getElementById("brand").style.color = t.fg;
+  stage.classList.toggle("last", idx === cards.length - 1);
+
+  const card = cardsEl.children[idx];
+  fit(card);
+  card.querySelectorAll(".count").forEach(el => setTimeout(() => countUp(el), 350));
+  card.querySelectorAll(".fillb").forEach(el => { el.style.width = 0; setTimeout(() => el.style.width = el.dataset.w + "%", 600); });
+  card.querySelectorAll(".months .b").forEach((el, k) => { el.style.height = 0; setTimeout(() => el.style.height = el.dataset.h + "%", 600 + k * 50); });
+
+  clearTimeout(timer); remaining = DUR; started = Date.now();
+  if (idx < cards.length - 1) timer = setTimeout(() => show(idx + 1), DUR);
+}
+
+function pause() { stage.classList.add("paused"); clearTimeout(timer); remaining -= Date.now() - started; }
+function resume() {
+  stage.classList.remove("paused"); started = Date.now();
+  if (idx < cards.length - 1) timer = setTimeout(() => show(idx + 1), Math.max(remaining, 300));
+}
+
+function renderCards(data) {
+  cards = buildCards(data);
+  cardsEl.innerHTML = cards.map((c, n) => {
+    const isLast = n === cards.length - 1;
+    const t = c.theme, b = c.blob, pos = ["t", "b", "l", "r"].filter(k => b[k] != null)
+      .map(k => ({ t: "top", b: "bottom", l: "left", r: "right" })[k] + ":" + b[k] + "px").join(";");
+    const light = t.motif === "mud" || t.bg === "#F3E1BE";
+    const saying = c.saying ? `<div class="jina"${isLast ? ' style="bottom:86px"' : ""}><b>${esc(c.saying[0])}</b></div>` : "";
+    const padBottom = (c.saying ? 110 : 48) + (isLast ? 50 : 0);
+    const padTop = t.motif === "beads" ? 78 : 66;
+    return `<section class="card" style="--bg:${t.bg};--fg:${t.fg};--accent:${t.accent};--medal-op:${light ? .2 : .26};padding-top:${padTop}px;padding-bottom:${padBottom}px">
+              ${clothLayers(t)}
+              <div class="medal" style="width:${b.w}px;height:${b.w}px;${pos}">${medallion(t.accent, t.a2)}</div>
+              <div class="inner">${c.html}</div>${saying}</section>`;
+  }).join("");
+  barsEl.innerHTML = cards.map(() => "<span><i></i></span>").join("");
+}
+
+function init() {
+  if (!DATA) { cardsEl.innerHTML = '<div class="card active" style="--bg:#111;--fg:#fff"><div class="mid">No data yet. Run mpesa_wrapped.py on your statement.</div></div>'; return; }
+  stage.style.setProperty("--dur", DUR + "ms");
+  renderCards(DATA);
+  show(0);
+}
+
+/* tap left = back, tap right = next, hold = pause */
+let downAt = 0, held = false;
+const navDown = () => { downAt = Date.now(); held = false; setTimeout(() => { if (downAt) { held = true; pause(); } }, 220); };
+const navUp = dir => { downAt = 0; if (held) { resume(); return; } show(idx + dir); };
+for (const [id, dir] of [["prev", -1], ["next", 1]]) {
+  const el = document.getElementById(id);
+  el.addEventListener("pointerdown", navDown);
+  el.addEventListener("pointerup", () => navUp(dir));
+  el.addEventListener("pointerleave", () => { if (held) { downAt = 0; held = false; resume(); } });
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight" || e.key === " ") show(idx + 1);
+  if (e.key === "ArrowLeft") show(idx - 1);
+});
+window.addEventListener("resize", () => { if (cards.length) fit(cardsEl.children[idx]); });
+document.getElementById("replay").addEventListener("click", e => { e.stopPropagation(); show(0); });
+
+/* ---------- full screen inside the app ----------
+   When this page is shown inside the Streamlit app it lives in an iframe. If the
+   browser lets us reach the page around it (same origin), we make our iframe cover
+   the whole screen, like a story. If not, everything still works inline. */
+let host = null;
+if (window.self !== window.top) {
+  document.documentElement.style.background = document.body.style.background = "transparent";
+  try { if (window.frameElement) host = window.parent.document; } catch (e) { host = null; }
+}
+const fsbtn = document.getElementById("fsbtn");
+
+function setFull(on) {
+  if (!host) return;
+  host.body.classList.toggle("wrapped-open", on);
+  document.documentElement.style.background = on ? "#0b0b0b" : "transparent";
+  fsbtn.innerHTML = on ? "&#x2715;" : "Full screen";
+  fsbtn.setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+  setTimeout(() => { if (cards.length) fit(cardsEl.children[idx]); }, 50);
+}
+
+if (host) {
+  if (!host.getElementById("wrapped-fs-style")) {
+    const css = host.createElement("style");
+    css.id = "wrapped-fs-style";
+    css.textContent = `
+      body.wrapped-open iframe.wrapped-frame {
+        position: fixed !important; inset: 0 !important; width: 100vw !important;
+        height: 100vh !important; height: 100dvh !important; max-width: none !important;
+        z-index: 2147483000 !important; border: 0 !important; }
+      body.wrapped-open { overflow: hidden !important; }`;
+    host.head.appendChild(css);
+  }
+  window.frameElement.classList.add("wrapped-frame");
+  window.frameElement.setAttribute("allow", "fullscreen");
+  stage.classList.add("embedded");
+  setFull(!!(DATA && DATA.autoplay));
+  fsbtn.addEventListener("click", e => { e.stopPropagation(); setFull(!host.body.classList.contains("wrapped-open")); });
+  document.getElementById("done").addEventListener("click", e => { e.stopPropagation(); setFull(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") setFull(false); });
+}
+init();
+</script>
+</body>
+</html>
