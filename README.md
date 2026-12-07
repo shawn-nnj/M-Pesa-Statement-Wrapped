@@ -171,35 +171,6 @@ The cards shrink their text to fit the screen, so long names and big numbers sta
 - **If you put the app online** (for example on Streamlit Community Cloud), people's statements are uploaded to that server to be read. Say so clearly on the page before sharing the link.
 - Use the demo statement, never a real one, for screenshots, recordings and anything you post.
 
-## Putting it on GitHub
-
-Keep personal financial data out of the repository.
-
-**Upload:** `README.md`, `app.py`, `mpesa_wrapped.py`, `wrapped_template.html`, `requirements.txt`, `explore.ipynb` (with outputs cleared) and `fake_mpesa_statement.pdf`.
-
-**Never upload:** your real statement, any Wrapped page built from it (`my_wrapped.html`, `mpesa_wrapped.html`), or transaction CSVs.
-
-**Clear the notebook first.** Saved notebook outputs include your real transactions and totals. In Jupyter, use **Edit → Clear All Outputs**, then save, before uploading `explore.ipynb`.
-
-A `.gitignore` file stops Git from picking up personal files by accident. Save this as `.gitignore` in the project folder:
-
-```
-# Real statements and anything built from them
-*.pdf
-!fake_mpesa_statement.pdf
-*.csv
-*wrapped*.html
-!wrapped_template.html
-
-# Python and Jupyter
-__pycache__/
-.ipynb_checkpoints/
-```
-
-The `!` lines are exceptions. They let the demo statement and the template through, while every other PDF, CSV and Wrapped page stays out.
-
-`MERCHANTS` in `mpesa_wrapped.py` lists shops and paybills, not people, but read through it before publishing in case you've added anything you'd rather keep private.
-
 ## Troubleshooting
 
 | Problem | Fix |
