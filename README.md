@@ -1,5 +1,7 @@
 # M-Pesa Wrapped
 
+Link: https://fedhawrap.streamlit.app/
+
 A Spotify Wrapped–style recap of your year in M-Pesa. Drop in your Safaricom M-Pesa statement PDF and get a set of tap-through story cards showing where your money went: your top places, the people you sent the most to, your biggest day, Fuliza, M-Pesa charges and your money personality.
 
 The cards are styled after East African cloth (kanga, Maasai shuka, beadwork and mudcloth), and most of them carry a Swahili saying along the bottom, the way a kanga carries its *jina*.
@@ -153,5 +155,4 @@ The cards shrink their text to fit the screen, so long names and big numbers sta
 
 - Built and tested for Safaricom's full statement PDF. Other layouts may need parser changes.
 - The Fuliza cost is an estimate (paid back minus borrowed). It can be slightly off at the edges of the year.
-- Payments through processors like Tingg, iPay or Pesapal show up as *Online payments*, because the statement doesn't say what was bought.
 - The Wrapped covers one calendar year. Use `--year` or the app's Year menu to pick which.
