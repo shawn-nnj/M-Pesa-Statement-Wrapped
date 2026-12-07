@@ -1,0 +1,10 @@
+# Real statements and anything built from them
+*.pdf
+!fake_mpesa_statement.pdf
+*.csv
+*wrapped*.html
+!wrapped_template.html
+
+# Python and Jupyter
+__pycache__/
+.ipynb_checkpoints/
