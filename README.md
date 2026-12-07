@@ -168,7 +168,7 @@ The cards shrink their text to fit the screen, so long names and big numbers sta
 - Everything runs on your own computer. The Wrapped page makes no outside requests.
 - The app reads the statement in memory and doesn't save it.
 - Use **Hide people's names** (or `--hide-names`) before sharing your Wrapped. Phone numbers are always removed from names.
-- **If you put the app online** (for example on Streamlit Community Cloud), people's statements are uploaded to that server to be read. Say so clearly on the page before sharing the link.
+- **If you put the app online** (for example on Streamlit Community Cloud), people's statements are uploaded to that server to be read. 
 - Use the demo statement, never a real one, for screenshots, recordings and anything you post.
 
 ## Troubleshooting
