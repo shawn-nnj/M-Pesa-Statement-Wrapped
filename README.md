@@ -1,6 +1,6 @@
 # M-Pesa Wrapped
 
-Link: https://fedhawrap.streamlit.app/
+Link: https://fedhawrap.streamlit.app
 
 A Spotify Wrapped–style recap of your year in M-Pesa. Drop in your Safaricom M-Pesa statement PDF and get a set of tap-through story cards showing where your money went: your top places, the people you sent the most to, your biggest day, Fuliza, M-Pesa charges and your money personality.
 
